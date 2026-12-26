@@ -139,10 +139,148 @@ if not api_key:
 # Instancia o modelo de linguagem.
 # A temperatura baixa favorece respostas mais consistentes
 # em tarefas de classificação.
+
+""" Modelo descontinuado, substituído pelo gpt-oss-20b, conforme documentação atualizada do Groq.
 llm = ChatGroq(
     model="llama-3.1-8b-instant",
     temperature=0,
     api_key=api_key
 )
+"""
+llm = ChatGroq(
+    model="openai/gpt-oss-20b",
+    temperature=0,
+    api_key=api_key
+)
 
 print("\nModelo de linguagem configurado com sucesso.")
+
+
+# ============================================================
+# BLOCO 4 — CONSTRUÇÃO E EXECUÇÃO DA PRIMEIRA CHAIN
+# Baseado nos conceitos de composição apresentados na Aula 02.
+# ============================================================
+
+from langchain_core.output_parsers import StrOutputParser
+
+# O StrOutputParser extrai o conteúdo textual da resposta
+# produzida pela LLM, retornando uma string Python.
+#
+# Sem o parser, a resposta de uma LLM conversacional normalmente
+# seria um objeto AIMessage, contendo o texto e metadados.
+output_parser = StrOutputParser()
+
+# Constrói a chain, conectando os três componentes.
+#
+# O operador | estabelece a sequência de execução:
+# 1. O prompt organiza as mensagens.
+# 2. A LLM processa as mensagens e produz uma resposta.
+# 3. O parser extrai o conteúdo textual dessa resposta.
+#
+# Nesta linha, apenas construímos a cadeia de processamento.
+# A LLM ainda não é chamada.
+chain = prompt | llm | output_parser
+
+# ============================================================
+# TESTE DA CHAIN — CLASSIFICAÇÃO DE UMA AVALIAÇÃO
+# ============================================================
+
+# Reutilizamos a avaliação selecionada no Bloco 2.
+# Inicialmente, testaremos apenas uma avaliação para verificar
+# o funcionamento da integração sem realizar várias requisições.
+print("\n========== TESTE DA CHAIN ==========")
+
+print(f"\nAvaliação analisada:\n{avaliacao_teste}")
+
+# Executa a cadeia completa com o método invoke().
+#
+# O dicionário associa o parâmetro "avaliacao", definido
+# no ChatPromptTemplate, ao texto selecionado.
+#
+# Diferentemente do teste do Bloco 2, esta chamada envia
+# uma requisição real à API do provedor Groq.
+classificacao = chain.invoke({
+    "avaliacao": avaliacao_teste
+})
+
+
+# Exibe a classificação produzida pela LLM.
+print(f"\nClassificação da LLM: {classificacao}")
+
+# Mostra a classe concreta do objeto recebido.
+print(f"Tipo retornado: {type(classificacao)}")
+
+# Verifica se o objeto pode ser tratado como uma string.
+print(f"É uma string? {isinstance(classificacao, str)}")
+
+# Converte explicitamente para uma string Python comum.
+classificacao = str(classificacao).strip()
+
+# Confirma o tipo após a normalização.
+print(f"Classificação normalizada: {classificacao}")
+print(f"Tipo normalizado: {type(classificacao)}")
+
+
+# ============================================================
+# BLOCO 5 — CLASSIFICAÇÃO DE TODAS AS AVALIAÇÕES
+# Aplicação da chain sobre a lista obtida no Bloco 1.
+# ============================================================
+
+# Armazena os resultados das classificações.
+# Cada elemento será um dicionário com o texto original,
+# a classificação e o número da avaliação.
+resultados = []
+
+print("\n========== CLASSIFICAÇÃO DAS AVALIAÇÕES ==========")
+
+# Percorre as avaliações obtidas da API.
+# enumerate(..., start=1) cria uma numeração amigável.
+for numero, avaliacao in enumerate(list_review, start=1):
+
+    # Envia a avaliação para a chain.
+    # Cada iteração realiza uma chamada à API da Groq.
+    resposta_llm = chain.invoke({
+        "avaliacao": avaliacao
+    })
+
+    # Converte a resposta em string e remove espaços extras.
+    # upper() padroniza o texto para letras maiúsculas.
+    classificacao = str(resposta_llm).strip().upper()
+
+    # Verifica se a resposta pertence às duas classes
+    # previstas na especificação do exercício.
+    if classificacao not in ("POSITIVA", "NEGATIVA"):
+        print(
+            f"AVISO: classificação inesperada "
+            f"na avaliação {numero}: {classificacao}"
+        )
+
+    # Registra o resultado para uso nas próximas etapas.
+    resultados.append({
+        "numero": numero,
+        "avaliacao": avaliacao,
+        "classificacao": classificacao
+    })
+
+    # Apresenta o resultado da avaliação atual.
+    print(f"Avaliação {numero}: {classificacao}")
+
+# ============================================================
+# RESUMO DAS CLASSIFICAÇÕES
+# ============================================================
+
+# Conta quantas avaliações receberam cada classificação.
+total_positivas = sum(
+    1 for resultado in resultados
+    if resultado["classificacao"] == "POSITIVA"
+)
+
+total_negativas = sum(
+    1 for resultado in resultados
+    if resultado["classificacao"] == "NEGATIVA"
+)
+
+print("\n========== RESUMO ==========")
+print(f"Total analisado: {len(resultados)}")
+print(f"Positivas: {total_positivas}")
+print(f"Negativas: {total_negativas}")
