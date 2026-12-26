@@ -1,0 +1,9 @@
+# Dependencias diretas do projeto avaliador da UFPR.
+# Instalar com: python -m pip install -r requirements.txt
+# Versoes exatas podem ser registradas em um lock/freeze separado,
+# apos validar a execucao no ambiente desejado.
+requests
+python-dotenv
+langchain
+langchain-core
+langchain-groq
